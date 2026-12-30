@@ -508,6 +508,9 @@ pub struct Saved {
     pub not_labels: Vec<Label>,
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub not_facets: std::collections::BTreeMap<String, Vec<String>>,
+    /// Only the edited frames, or with false only those not edited.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edited: Option<bool>,
 }
 
 /// The tokens of a filter: split on whitespace outside double

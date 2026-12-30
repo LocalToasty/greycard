@@ -26,7 +26,7 @@ fn mark(kind: &str, value: i32) -> FilterMark {
 }
 
 /// Builds the filter pill's icon summary and active criteria group count
-/// (flags, rating, labels, text, metadata), separated by dots and truncated
+/// (flags, edited, rating, labels, text, metadata), separated by dots and truncated
 /// after [`SHOWN_GROUPS`].
 ///
 /// Flags and labels are resolved to the allowed set (included values, or all
@@ -50,6 +50,9 @@ pub(crate) fn summary(filter: &Filter) -> (Vec<FilterMark>, i32) {
                 })
                 .collect(),
         );
+    }
+    if let Some(edited) = filter.edited {
+        groups.push(vec![mark(if edited { "edited" } else { "not-edited" }, 0)]);
     }
     let stars = filter.stars.count();
     if stars > 0 || filter.stars.is_exact() {

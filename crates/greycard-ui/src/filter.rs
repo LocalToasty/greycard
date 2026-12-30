@@ -153,6 +153,7 @@ impl SavedBar for Saved {
                 .filter(|f| !filter.held_out(**f).is_empty())
                 .map(|f| (f.field().to_string(), filter.held_out(*f).to_vec()))
                 .collect(),
+            edited: filter.edited,
         }
     }
 
@@ -164,6 +165,7 @@ impl SavedBar for Saved {
             text: self.text.clone(),
             not_flags: self.not_flags.clone(),
             not_labels: self.not_labels.clone(),
+            edited: self.edited,
             ..Filter::default()
         };
         for (field, values) in &self.facets {
@@ -231,6 +233,9 @@ pub struct Frame<'a> {
     /// the index, and when the index has no row for the frame yet:
     /// it shows until the pass says otherwise.
     pub index: bool,
+    /// Whether the frame counts as edited, read only while the filter
+    /// asks (`panel::browser::edited_for_filter`).
+    pub edited: bool,
 }
 
 /// The text field, read: the words looked for as they always were,
@@ -638,6 +643,8 @@ pub struct Filter {
     pub not_flags: Vec<Flag>,
     pub not_labels: Vec<Label>,
     pub not_facets: [Vec<String>; Facet::ALL.len()],
+    /// Only the edited frames, or with false only those not edited.
+    pub edited: Option<bool>,
 }
 
 impl Filter {
@@ -673,6 +680,15 @@ impl Filter {
 
     pub fn shows_label(&self, label: Label) -> bool {
         any_of(&self.labels, label) && !self.not_labels.contains(&label)
+    }
+
+    pub fn shows_edited(&self, edited: bool) -> bool {
+        self.edited.is_none_or(|want| want == edited)
+    }
+
+    /// Press Edited (true) or Not edited: on alone, or off if it was on.
+    pub fn toggle_edited(&mut self, edited: bool) {
+        self.edited = (self.edited != Some(edited)).then_some(edited);
     }
 
     /// The text field read: words, the sidecar's terms, the index's
@@ -867,6 +883,7 @@ impl Filter {
         self.stars.shows(frame.meta.rating)
             && self.shows_flag(frame.meta.flag)
             && self.shows_label(frame.meta.label)
+            && self.shows_edited(frame.edited)
             && typed.shows(frame.path, frame.meta)
             && self.shows_in_hand(frame, except)
     }
@@ -933,6 +950,11 @@ impl Filter {
             Stars::AtLeast(n) => parts.push(tr!("{n} star or more" | "{n} stars or more" % n)),
             Stars::Exactly(0) => parts.push(tr!("unrated")),
             Stars::Exactly(n) => parts.push(tr!("exactly {n} star" | "exactly {n} stars" % n)),
+        }
+        match self.edited {
+            Some(true) => parts.push(tr!("edited")),
+            Some(false) => parts.push(tr!("not edited")),
+            None => {}
         }
         let label_name = |l: &Label| match l {
             Label::None => tr!("no label"),
@@ -1178,12 +1200,14 @@ impl Counts {
             let stars = filter.stars.shows(meta.rating);
             let flag = filter.shows_flag(meta.flag);
             let label = filter.shows_label(meta.label);
-            // The text, the chips answered in hand and the index's
-            // tests are groups of their own whose rows are counted
+            // The text, the chips answered in hand, whether it is edited,
+            // and the index's tests are groups of their own whose rows are counted
             // elsewhere, so here they are one more thing the other
             // rows apply.
-            let text =
-                typed.shows(frame.path, meta) && filter.shows_in_hand(*frame, None) && frame.index;
+            let text = typed.shows(frame.path, meta)
+                && filter.shows_in_hand(*frame, None)
+                && filter.shows_edited(frame.edited)
+                && frame.index;
             if stars && flag && label && text {
                 counts.shown += 1;
             }

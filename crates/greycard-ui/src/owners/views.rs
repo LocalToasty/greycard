@@ -98,6 +98,10 @@ pub(crate) struct Views {
     /// window's thread for a list read, and here where one is missing or
     /// another file's (`browser::see_titles`).
     pub(crate) titles: Vec<crate::panel::browser::Title>,
+    /// The open frame's file, listed under this answer to the Edited
+    /// filter and kept so until another frame is open or the filter
+    /// asks otherwise (`panel::browser::hold_edited`).
+    pub(crate) edited_hold: Option<(bool, PathBuf)>,
     /// The folder pass the window last asked for, so a pass over a
     /// folder since left says nothing.
     pub(crate) index_generation: u64,

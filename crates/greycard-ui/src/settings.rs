@@ -2280,6 +2280,7 @@ mod tests {
                 not_facets: [("iso".to_string(), vec!["6400".to_string()])]
                     .into_iter()
                     .collect(),
+                edited: Some(false),
             },
             sort: crate::sort::Kept {
                 folder: Some("rating-desc".into()),

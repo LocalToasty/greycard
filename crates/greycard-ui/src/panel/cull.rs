@@ -5446,6 +5446,11 @@ pub(crate) fn show_filter(st: &State, app: &App) {
     keep_rows(store.get_flags(), |m| store.set_flags(m), flags);
     keep_rows(store.get_labels(), |m| store.set_labels(m), labels);
     show_kind(&st.views.filter, &store);
+    store.set_edited(match st.views.filter.edited {
+        None => 0,
+        Some(true) => 1,
+        Some(false) => 2,
+    });
     store.set_exact(exact);
     store.set_shown(counts.shown as i32);
     store.set_total(counts.total as i32);
@@ -5854,6 +5859,17 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
                         filter.toggle_flag(flag);
                     }
                 }
+                apply_filter(&state, &app);
+            });
+    }
+    {
+        let (state, app_weak) = (state.clone(), app.as_weak());
+        app.global::<FilterState>()
+            .on_edited_toggled(move |edited| {
+                let Some(app) = app_weak.upgrade() else {
+                    return;
+                };
+                state.borrow_mut().views.filter.toggle_edited(edited);
                 apply_filter(&state, &app);
             });
     }

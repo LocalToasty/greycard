@@ -43,6 +43,36 @@ export component FlagTray inherits RecessedTray {
     }
 }
 
+/// Edited and Not edited, in a tray as the flags are: one at a time, and
+/// a press on the one that is on turns it off.
+export component EditedTray inherits RecessedTray {
+    /// 0 for neither, 1 for Edited, 2 for Not edited.
+    in property <int> current;
+    /// Pictures alone, where the bar has no room for words.
+    in property <bool> compact: true;
+    callback toggled(bool);
+
+    height: root.compact ? Theme.control-height-sm : 24px;
+    corner-radius: Theme.radius-sm;
+    item-spacing: root.compact ? 1px : 2px;
+
+    for idx in [1, 2]: edited-item := TrayItem {
+        // The filter's choices: frames with an edit, and frames with none
+        property <string> words: idx == 1 ? @tr("Edited") : @tr("Not edited");
+        min-width: root.compact ? 22px : 0px;
+        max-width: root.compact ? 22px : 10000px;
+        horizontal-stretch: root.compact ? 0 : 1;
+        icon: idx == 1 ? @image-url("../icons/sliders-horizontal.svg")
+            : @image-url("../icons/circle-dashed.svg");
+        icon-size: 10px;
+        text: root.compact ? "" : self.words;
+        label: self.words;
+        tip: root.compact ? self.words : "";
+        active: root.current == idx;
+        clicked-with-ctrl(ctrl) => { root.toggled(idx == 1); }
+    }
+}
+
 /// The five stars to filter by, drawn white, never yellow.
 export component StarRatingRow inherits Rectangle {
     in property <[FilterChip]> stars;

@@ -39,9 +39,10 @@ pub const DIR: &str = "collections";
 /// What the files say their shape is: a later build that changes it
 /// bumps this, and this build leaves a file of a later one alone. 2 is
 /// a collection holding a version of a picture, 3 a smart collection
-/// holding out a chip; a file with neither is written at 1 as before,
-/// so an older build goes on reading every file it can read whole.
-pub const VERSION: u32 = 3;
+/// holding out a chip, 4 one asking for edited frames or for those not
+/// edited; a file with none of these is written at 1 as before, so an
+/// older build goes on reading every file it can read whole.
+pub const VERSION: u32 = 4;
 
 /// The shape of a collection that holds a version of a picture.
 pub const PICTURE_VERSION: u32 = 2;
@@ -50,6 +51,10 @@ pub const PICTURE_VERSION: u32 = 2;
 /// build that knows no held-out chips would drop them and list what
 /// they hide.
 pub const HELD_OUT_VERSION: u32 = 3;
+
+/// The shape of a smart collection that asks whether a frame is
+/// edited: a build that does not know the question would list them all.
+pub const EDITED_VERSION: u32 = 4;
 
 /// The shape a file without a version in it is written at.
 pub const PLAIN_VERSION: u32 = 1;
@@ -446,7 +451,9 @@ impl Smart {
         let held_out =
             !(f.not_flags.is_empty() && f.not_labels.is_empty() && f.not_facets.is_empty());
         SmartFile {
-            version: if held_out {
+            version: if f.edited.is_some() {
+                EDITED_VERSION
+            } else if held_out {
                 HELD_OUT_VERSION
             } else {
                 PLAIN_VERSION

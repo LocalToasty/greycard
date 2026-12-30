@@ -269,13 +269,14 @@ pub(crate) fn ranged_click(st: &State, facet: Facet, key: &str, shift: bool) -> 
 }
 
 /// Whether the filter asks anything of the Attribute section's parts:
-/// the stars, a flag or a label.
+/// the stars, a flag, a label, or whether a frame is edited.
 fn attribute_in_force(f: &filter::Filter) -> bool {
     f.stars != filter::Stars::default()
         || !f.flags.is_empty()
         || !f.not_flags.is_empty()
         || !f.labels.is_empty()
         || !f.not_labels.is_empty()
+        || f.edited.is_some()
         // The Type menu, which shares the File type chips.
         || !f.kind_choice().is_empty()
 }

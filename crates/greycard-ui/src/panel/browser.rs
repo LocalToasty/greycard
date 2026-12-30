@@ -611,6 +611,78 @@ pub(crate) fn frame_marks(st: &State, c: usize) -> (bool, bool) {
     }
 }
 
+/// Whether file `f` counts as edited for the filter: its own edit or
+/// any of its versions', each by the rule [`frame_marks`] marks a cell by.
+fn file_edited(st: &State, f: usize) -> bool {
+    match (st.from_row.get(f), st.sidecars.get(f), st.files.get(f)) {
+        (Some(r), _, _) if !r.read => r.edited || r.versions.iter().any(|v| v.edited),
+        (r, Some(s), Some(path)) => {
+            let iso = r.and_then(|r| r.iso);
+            std::iter::once(None)
+                .chain(s.versions.iter().map(|v| Some(v.id.as_str())))
+                .any(|version| greycard_library::version_marks(s, version, path, iso).0)
+        }
+        _ => false,
+    }
+}
+
+/// File `f`'s answer to the Edited filter ([`filter::Frame::edited`]).
+/// Worked out only while the filter asks, as it compares whole edits.
+/// The open frame keeps the answer it was listed by, so an edit does
+/// not take it away from under the hand ([`Views::edited_hold`]).
+///
+/// [`Views::edited_hold`]: crate::owners::Views::edited_hold
+pub(crate) fn edited_for_filter(st: &State, f: usize) -> bool {
+    let Some(want) = st.views.filter.edited else {
+        return false;
+    };
+    let held = (st.views.edited_hold.as_ref())
+        .is_some_and(|(asked, path)| *asked == want && st.files.get(f) == Some(path));
+    if held { want } else { file_edited(st, f) }
+}
+
+/// The open frame, when the list shows it, held to the Edited filter's
+/// answer as it stands; none with that filter off.
+pub(crate) fn hold_edited(st: &mut State) {
+    let open = st.current.and_then(|c| st.path_at(c)).cloned();
+    let held = (st.views.edited_hold.take()).filter(|(want, path)| {
+        st.views.filter.edited == Some(*want) && open.as_ref() == Some(path)
+    });
+    st.views.edited_hold = held.or_else(|| {
+        let listed = st.current.is_some_and(|c| row_of(st, c).is_some());
+        st.views.filter.edited.zip(open.filter(|_| listed))
+    });
+}
+
+/// Another frame is open: the one left goes from the list if its edit
+/// no longer passes the Edited filter. On the next turn, since the
+/// caller holds the state and may still be saving that edit.
+pub(crate) fn drop_edited_soon(st: &State) {
+    if st.views.filter.edited.is_none() {
+        return;
+    }
+    slint::Timer::single_shot(std::time::Duration::ZERO, || {
+        let Some(state) = crate::STATE.with(|s| s.borrow().clone()) else {
+            return;
+        };
+        let app = {
+            // Held by a dialog's loop: the next list made drops it.
+            let Ok(st) = state.try_borrow() else { return };
+            // Only when one goes: making the list may select a frame,
+            // which comes back here.
+            if st.views.shown.iter().all(|&c| filter_shows(&st, c)) {
+                return;
+            }
+            st.window.app.upgrade()
+        };
+        if let Some(app) = app {
+            crate::panel::cull::refilter(&state, &app, false);
+            // The same list less a frame: the strip and the grid stay put.
+            app.set_rows_held(true);
+        }
+    });
+}
+
 /// Return crop and learned-denoise flags for cell `c`, using the loaded sidecar
 /// when available and falling back to the index row.
 pub(crate) fn frame_edit_marks(st: &State, c: usize) -> EditMarks {
@@ -1721,6 +1793,7 @@ pub(crate) fn filter_frames(st: &State) -> Vec<filter::Frame<'_>> {
             path,
             meta: &s.meta,
             index: st.views.index_passed.get(i).copied().unwrap_or(true),
+            edited: edited_for_filter(st, i),
         })
         .collect()
 }
@@ -1736,6 +1809,7 @@ pub(crate) fn filter_shows(st: &State, c: usize) -> bool {
             path,
             meta: &s.meta,
             index: st.views.index_passed.get(file).copied().unwrap_or(true),
+            edited: edited_for_filter(st, file),
         }),
         _ => false,
     }
@@ -2381,6 +2455,7 @@ pub(crate) fn rebuild_browser(st: &mut State, app: &App) -> Option<usize> {
     st.views.shown = (0..st.cells.len())
         .filter(|&c| passes[st.cells[c].file])
         .collect();
+    hold_edited(st);
     // Other rows under the ones on screen: other cells near them.
     if let Some(worker) = crate::WORKER.with(|w| w.borrow().clone()) {
         send_near(st, &worker);
@@ -3079,6 +3154,8 @@ fn follow_paths(st: &mut State, was: &Path, to: &Path) {
                 // Told by the file's name, and made again when it is another.
                 titles: _,
                 index_passed: _,
+                // The open frame's: one moved is judged afresh.
+                edited_hold: _,
                 index_generation: _,
                 index_of: _,
                 index_progress: _,

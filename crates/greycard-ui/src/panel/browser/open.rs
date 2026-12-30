@@ -380,6 +380,8 @@ pub(crate) fn current_moved(st: &mut State) {
         crate::open_note::moved_to(file);
     }
     st.culling.tags.opened(file.as_deref());
+    super::hold_edited(st);
+    super::drop_edited_soon(st);
     crate::panel::straight::frame_moved(st);
     // The frame for the next run to come back to, however it was
     // chosen.

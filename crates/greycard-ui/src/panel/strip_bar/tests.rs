@@ -797,3 +797,15 @@ fn the_filmstrip_and_its_bar_stay_under_librarys_grid() {
     crate::testing::settle(&app);
     assert_eq!(app.get_strip_area_high(), 0.0, "no marks under a sheet");
 }
+
+/// Edited and Not edited are a group of their own, an icon each.
+#[test]
+fn edited_and_not_edited_have_their_icons() {
+    for (edited, kind) in [(true, "edited"), (false, "not-edited")] {
+        let filter = Filter {
+            edited: Some(edited),
+            ..Filter::default()
+        };
+        assert_eq!(said(&filter), (marks(&[(kind, 0)]), 1));
+    }
+}

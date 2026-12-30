@@ -13140,3 +13140,119 @@ fn a_film_switched_on_in_cull_picks_by_the_culled_frame() {
         assert_eq!(edit.film.format, want, "{frame}");
     }
 }
+
+/// Edited and Not edited pressed on the window: each its own frames, a
+/// second press off. A frame counts by its sidecar, by any version's
+/// edit, and, not read yet, by its row.
+#[test]
+fn the_edited_buttons_list_what_was_edited() {
+    use i_slint_backend_testing::ElementHandle;
+    let app = window(0);
+    let (state, _worker) = state_for(&app, folder(5));
+    {
+        let mut st = state.borrow_mut();
+        // The file's own edit.
+        edit_line(&mut st.sidecars[1]);
+        // A version's alone.
+        let id = st.sidecars[2].new_version(None, Some("Warm")).unwrap();
+        let mut e = st.sidecars[2].line(Some(&id)).unwrap().current().clone();
+        e.light.exposure = 1.0;
+        st.sidecars[2].line_mut(Some(&id)).unwrap().record(e);
+        // Not read: the row says.
+        st.from_row[3].read = false;
+        st.from_row[3].edited = true;
+        // A mark is no edit.
+        st.sidecars[4].meta.flag = meta::Flag::Pick;
+    }
+    app.set_culling(true);
+    app.set_panel_tab(crate::panel::cull::CULL_TAB.into());
+    app.set_loupe_attribute_open(true);
+    rebuild_browser(&mut state.borrow_mut(), &app);
+    crate::testing::settle(&app);
+    let shown = || -> Vec<usize> {
+        let st = state.borrow();
+        let mut files: Vec<usize> = st.views.shown.iter().map(|&c| st.file_of(c)).collect();
+        files.dedup();
+        files
+    };
+    let buttons: Vec<ElementHandle> =
+        ElementHandle::find_by_element_id(&app, "EditedTray::edited-item").collect();
+    assert_eq!(buttons.len(), 2);
+    buttons[0].invoke_accessible_default_action();
+    assert_eq!(shown(), [1, 2, 3]);
+    assert!(app.global::<FilterState>().get_attribute_in_force());
+    assert_eq!(app.global::<FilterState>().get_edited(), 1);
+    buttons[1].invoke_accessible_default_action();
+    assert_eq!(shown(), [0, 4]);
+    buttons[1].invoke_accessible_default_action();
+    assert_eq!(shown(), [0, 1, 2, 3, 4]);
+    assert_eq!(app.global::<FilterState>().get_edited(), 0);
+}
+
+/// Under Not edited the open frame stays through its own edit and a
+/// list made again, and goes once another frame is open; the filter
+/// pressed anew asks it at once.
+#[test]
+fn an_edit_keeps_its_frame_listed_until_another_opens() {
+    let app = window(0);
+    let (state, _worker) = state_for(&app, folder(3));
+    crate::STATE.with(|s| *s.borrow_mut() = Some(state.clone()));
+    let filter = app.global::<FilterState>();
+    app.invoke_select(0);
+    filter.invoke_edited_toggled(false);
+    let edit = |f: usize| edit_line(&mut state.borrow_mut().sidecars[f]);
+    let turn = || {
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        slint::platform::update_timers_and_animations();
+    };
+    edit(0);
+    refilter(&state, &app, false);
+    assert_eq!(state.borrow().views.shown, [0, 1, 2], "still open");
+    assert_eq!(state.borrow().current, Some(0));
+    // Another frame opened: the edited one goes, the new one is held.
+    {
+        let mut st = state.borrow_mut();
+        st.current = Some(1);
+        crate::panel::browser::current_moved(&mut st);
+    }
+    turn();
+    assert_eq!(state.borrow().views.shown, [1, 2]);
+    assert_eq!(state.borrow().current, Some(1));
+    // Off and on again: asked afresh, the open frame with the rest.
+    edit(1);
+    filter.invoke_edited_toggled(false);
+    filter.invoke_edited_toggled(false);
+    assert_eq!(state.borrow().views.shown, [2]);
+    crate::STATE.with(|s| *s.borrow_mut() = None);
+}
+
+/// The edited frame going from under Not edited leaves the grid where
+/// it was, not laid out afresh with the frame clicked at its foot.
+#[test]
+fn an_edited_frame_going_leaves_the_grid_where_it_was() {
+    let (app, state, _worker) = long_strip(0);
+    crate::STATE.with(|s| *s.borrow_mut() = Some(state.clone()));
+    app.set_grid_open(true);
+    app.global::<FilterState>().invoke_edited_toggled(false);
+    settle();
+    app.invoke_select(39);
+    settle();
+    // On the panel, as a slider leaves it: opening another frame saves it.
+    app.set_exposure(1.0);
+    // Row 34 is whole on screen: a click on it moves nothing.
+    let (was, clicked) = (app.get_grid_scroll(), 34);
+    assert!(was > 0.0);
+    app.invoke_select(clicked);
+    settle();
+    assert_eq!(state.borrow().views.shown.len(), 39, "the edited one went");
+    assert_eq!(app.get_selected(), clicked);
+    assert_eq!(app.get_grid_scroll(), was, "the sheet jumped");
+    crate::STATE.with(|s| *s.borrow_mut() = None);
+}
+
+/// An edit on the file's own line.
+fn edit_line(sidecar: &mut greycard_edit::Sidecar) {
+    let mut e = sidecar.current().clone();
+    e.light.exposure = 1.0;
+    assert!(sidecar.record(e));
+}

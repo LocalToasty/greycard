@@ -1615,6 +1615,29 @@ mod tests {
     }
 
     #[test]
+    fn a_smart_collection_of_edited_frames_is_left_alone_by_an_older_build() {
+        let dir = scratch("later-edited");
+        let filter = Saved {
+            edited: Some(false),
+            ..Saved::default()
+        };
+        let mut s = Smart::new("To do", filter, Some(dir.clone()));
+        s.stamp(10, "laptop");
+        assert_eq!(put(&dir, &Item::Smart(s.clone())).unwrap(), Wrote::Written);
+        let name = file_name(&s.id, Kind::Smart);
+        let bytes = std::fs::read(sets_dir(&dir).join(&name)).unwrap();
+        assert_eq!(
+            parse_reading(&dir, &name, &bytes, 3).unwrap(),
+            Parsed::Later
+        );
+        let Ok(Parsed::Item(Item::Smart(back))) = parse(&dir, &name, &bytes) else {
+            panic!()
+        };
+        assert_eq!(back.filter, s.filter);
+        greycard_core::testing::remove_dir_retry(&dir);
+    }
+
+    #[test]
     fn a_file_beside_the_library_reads_in_a_build_that_keeps_no_lineage() {
         // The shape a build before the carry reads: the same fields, no
         // lineage, unknown keys passed over.

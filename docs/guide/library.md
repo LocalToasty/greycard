@@ -446,6 +446,12 @@ instead.
 ### Attribute
 
 - **Flag**: **Picked**, **Unflagged**, and **Rejected**.
+- **Edited** and **Not edited**, the two buttons beside the flags: one
+  at a time, and a click on the one that is on turns it off. A frame
+  counts as edited when it or any of its versions has an edit or a
+  snapshot; ratings, flags, labels, and turns do not count. The frame
+  you have open stays in the list while you edit it, and leaves once
+  you open another.
 - **Rating**: five stars, with a **≥** / **=** button beside them.
   Under **≥**, clicking a star shows that rating or higher (click it
   again to clear). Click **≥** to switch to **=** to match only that

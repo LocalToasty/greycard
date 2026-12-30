@@ -73,6 +73,7 @@ fn view(folder: &[(PathBuf, Meta)]) -> Vec<Frame<'_>> {
             path,
             meta,
             index: true,
+            edited: false,
         })
         .collect()
 }
@@ -523,6 +524,7 @@ fn a_facet_chip_joins_its_group_and_the_index_decides_the_rest() {
             path,
             meta,
             index: i != 1 && i != 3,
+            edited: false,
         })
         .collect();
     assert_eq!(filter.apply(&frames), vec![0, 2, 4]);
@@ -786,4 +788,41 @@ fn the_type_menu_and_the_file_type_chips_are_one_state() {
     f.choose_kind("raw");
     f.choose_kind("mixed");
     assert_eq!(f.kind_choice(), "raw");
+}
+
+/// Edited and Not edited each list their own, one at a time, beside the
+/// other rows, and are kept with the filter.
+#[test]
+fn edited_and_not_edited_list_their_own() {
+    let folder = folder();
+    let mut frames = view(&folder);
+    frames[1].edited = true;
+    frames[2].edited = true;
+    let mut filter = Filter::default();
+    filter.toggle_edited(true);
+    assert_eq!(filter.apply(&frames), [1, 2]);
+    assert_eq!(filter.describe(), "edited");
+    let counts = Counts::of(&filter, &frames);
+    assert_eq!((counts.shown, counts.total), (2, 5));
+    assert_eq!(counts.flags.iter().sum::<usize>(), 2, "the rows apply it");
+    // Across, with another row's chip on.
+    filter.toggle_edited(false);
+    assert_eq!(filter.apply(&frames), [0, 3, 4]);
+    assert_eq!(filter.describe(), "not edited");
+    let kept = Saved::of(&filter);
+    let read: Saved = serde_json::from_str(&serde_json::to_string(&kept).unwrap()).unwrap();
+    assert_eq!(read.filter(), filter);
+    let flag = folder[0].1.flag;
+    filter.toggle_flag(flag);
+    assert!(
+        filter
+            .apply(&frames)
+            .iter()
+            .all(|&i| !frames[i].edited && folder[i].1.flag == flag)
+    );
+    filter.toggle_flag(flag);
+    filter.toggle_edited(false);
+    assert!(filter.is_empty(), "a second press turns it off");
+    let off = serde_json::to_string(&Saved::of(&filter)).unwrap();
+    assert!(!off.contains("edited"), "{off}");
 }

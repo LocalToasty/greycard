@@ -7,7 +7,7 @@ import { Theme } from "../theme.slint";
 import { FilterChip, FacetChip, FacetRow, FilterMark, SortMenu } from "../structs.slint";
 import { PanelButton, TipArea, Typing, TextField } from "../controls.slint";
 import { IconButton, PopoverCard } from "../kit/mod.slint";
-import { FlagTray, StarRatingRow, ColorLabelSwatches } from "../widgets/rating-controls.slint";
+import { FlagTray, EditedTray, StarRatingRow, ColorLabelSwatches } from "../widgets/rating-controls.slint";
 import { FilterPresets } from "../widgets/filter-presets.slint";
 import { FilterState, FilterPresetState } from "../stores/filters.slint";
 
@@ -517,6 +517,16 @@ component Attributes inherits Rectangle {
         }
         Rectangle { width: Theme.space-2; }
         GroupWord {
+            // The Attribute section: the group for edited frames or those not edited
+            text: @tr("Edited");
+        }
+        EditedTray {
+            y: (parent.height - self.height) / 2;
+            current: FilterState.edited;
+            toggled(edited) => { FilterState.edited-toggled(edited); }
+        }
+        Rectangle { width: Theme.space-2; }
+        GroupWord {
             // The Attribute section: the stars' group
             text: @tr("Rating");
         }
@@ -593,6 +603,11 @@ component Attributes inherits Rectangle {
                 flags: root.flags;
                 compact: true;
                 toggled(idx, ctrl) => { root.flag-toggled(idx, ctrl); }
+            }
+            EditedTray {
+                y: (parent.height - self.height) / 2;
+                current: FilterState.edited;
+                toggled(edited) => { FilterState.edited-toggled(edited); }
             }
         }
         HorizontalLayout {
@@ -931,7 +946,8 @@ export component FilterBar inherits Rectangle {
 component MarkIcon inherits Rectangle {
     in property <FilterMark> mark;
     property <bool> icon: root.mark.kind == "pick" || root.mark.kind == "unflagged"
-        || root.mark.kind == "reject" || root.mark.kind == "text" || root.mark.kind == "facets";
+        || root.mark.kind == "reject" || root.mark.kind == "edited" || root.mark.kind == "not-edited"
+        || root.mark.kind == "text" || root.mark.kind == "facets";
     property <bool> star: root.mark.kind == "stars" || root.mark.kind == "stars-exact";
     property <bool> swatch: root.mark.kind == "label" || root.mark.kind == "no-label";
     width: root.star ? 11px + stars-words.preferred-width
@@ -946,6 +962,8 @@ component MarkIcon inherits Rectangle {
         source: root.mark.kind == "pick" ? @image-url("../icons/flag-filled.svg")
             : root.mark.kind == "unflagged" ? @image-url("../icons/flag.svg")
             : root.mark.kind == "reject" ? @image-url("../icons/x.svg")
+            : root.mark.kind == "edited" ? @image-url("../icons/sliders-horizontal.svg")
+            : root.mark.kind == "not-edited" ? @image-url("../icons/circle-dashed.svg")
             : root.mark.kind == "text" ? @image-url("../icons/search.svg")
             : root.mark.kind == "facets" ? @image-url("../icons/columns-3.svg")
             : @image-url("../icons/star.svg");
@@ -1146,7 +1164,7 @@ export component StripFilter inherits Rectangle {
     }
 
     property <length> pop-w: 380px;
-    property <length> pop-h: 144px;
+    property <length> pop-h: 176px;
     pop := PopupWindow {
         x: root.width - root.pop-w;
         y: -root.pop-h - 4px;
@@ -1248,6 +1266,24 @@ export component StripFilter inherits Rectangle {
                     flags: FilterState.flags;
                     compact: false;
                     toggled(idx, ctrl) => { FilterState.flag-toggled(idx, ctrl); }
+                }
+            }
+            HorizontalLayout {
+                spacing: Theme.space-2;
+                height: 24px;
+                Text {
+                    width: 48px;
+                    // The strip's filter popover: the row for edited frames or those not edited
+                    text: @tr("Edit");
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    vertical-alignment: center;
+                }
+                EditedTray {
+                    horizontal-stretch: 1;
+                    current: FilterState.edited;
+                    compact: false;
+                    toggled(edited) => { FilterState.edited-toggled(edited); }
                 }
             }
             HorizontalLayout {

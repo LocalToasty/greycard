@@ -202,6 +202,7 @@ fn shown(st: &State) -> Vec<usize> {
             path,
             meta: &s.meta,
             index,
+            edited: false,
         })
         .collect();
     st.views.filter.apply(&frames)

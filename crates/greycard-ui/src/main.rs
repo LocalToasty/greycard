@@ -1025,6 +1025,7 @@ impl State {
                 index_ids: vec![None; count],
                 titles: Vec::new(),
                 index_passed: vec![true; count],
+                edited_hold: None,
                 index_generation: 0,
                 index_of: String::new(),
                 index_progress: None,
